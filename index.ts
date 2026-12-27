@@ -1,0 +1,7 @@
+export { default as OutputFM } from "./src/output-fm.ts"
+export type { FMBankPatch, FMOutputSettings } from "./src/output-fm.ts"
+export { default as registerFMProcessor } from "./src/processor.js"
+export { FM_GENERAL_MIDI_PRESETS, type FMPatch } from "./src/presets.ts"
+export { decodeDX7Voice, parseDX7Presets, type DX7Voice } from "./src/dx7.ts"
+export { FM_BANKS, findFMBank, loadFMBank, type FMBank } from "./src/banks.ts"
+export { createFMAlgorithmDisplay } from "./src/algorithm-diagram.ts"

@@ -1,0 +1,236 @@
+:root {
+	color-scheme: light dark;
+	--col-page: light-dark(oklch(95% 0.006 290), oklch(17% 0.008 290));
+	--col-surface-raised: light-dark(oklch(99% 0.003 290), oklch(22% 0.01 290));
+	--col-surface-sunken: light-dark(oklch(96.5% 0.005 290), oklch(18.5% 0.008 290));
+	--col-fg: light-dark(oklch(24% 0.01 290), oklch(95% 0.004 290));
+	--col-muted: light-dark(oklch(44% 0.012 290), oklch(76% 0.01 290));
+	--col-line: light-dark(oklch(86% 0.008 290), oklch(33% 0.01 290));
+	--col-line-strong: light-dark(oklch(58% 0.01 290), oklch(60% 0.01 290));
+	--col-accent: light-dark(oklch(48% 0.17 290), oklch(80% 0.12 290));
+	--col-on-accent: light-dark(oklch(99% 0 0), oklch(18% 0.02 290));
+	--control-height: 44px;
+	--font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--col-page);
+}
+
+body {
+	margin: 0 auto;
+	max-inline-size: 72rem;
+	padding: clamp(0.75rem, 2.5vw, 1.75rem);
+	color: var(--col-fg);
+	font-family: var(--font-ui);
+	line-height: 1.5;
+}
+
+h1 {
+	margin: 0;
+	font-size: 1.75rem;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+}
+
+header p,
+footer p {
+	margin: 0.25rem 0 0;
+	max-inline-size: 65ch;
+	color: var(--col-muted);
+}
+
+main {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+	margin-block: 1.1rem;
+}
+
+main > section {
+	padding: clamp(0.75rem, 2vw, 1.25rem);
+	background: var(--col-surface-raised);
+	border: 1px solid var(--col-line);
+	border-radius: 12px;
+}
+
+.player {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.75rem;
+}
+
+#scope {
+	display: block;
+	inline-size: 100%;
+	block-size: 6rem;
+	color: var(--col-accent);
+	background: var(--col-surface-sunken);
+	border-radius: 8px;
+}
+
+.player-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+}
+
+.player-bar button {
+	min-block-size: var(--control-height);
+	padding-inline: 0.9rem;
+	font: inherit;
+	font-size: 0.875rem;
+	color: var(--col-fg);
+	background: var(--col-surface-sunken);
+	border: 1px solid var(--col-line-strong);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.player-bar button:hover:enabled {
+	border-color: var(--col-accent);
+}
+
+.player-bar button:disabled {
+	border-style: dashed;
+	cursor: default;
+}
+
+#octave {
+	min-inline-size: 6rem;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+#status {
+	color: var(--col-muted);
+	font-size: 0.875rem;
+}
+
+/* 15 white keys; black keys take no width of their own and straddle the gap. */
+#keys {
+	--white: calc(100% / 15);
+	display: flex;
+	block-size: 11rem;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.key {
+	flex: 0 0 var(--white);
+	display: flex;
+	align-items: end;
+	justify-content: center;
+	padding: 0 0 0.5rem;
+	font: inherit;
+	font-size: 0.75rem;
+	color: oklch(30% 0.01 290);
+	background: oklch(98% 0.003 290);
+	border: 1px solid oklch(55% 0.01 290);
+	border-radius: 0 0 6px 6px;
+	cursor: pointer;
+}
+
+.key.is-black {
+	--black: calc(var(--white) * 0.8);
+	flex-basis: var(--black);
+	z-index: 1;
+	block-size: 60%;
+	margin-inline: calc(var(--black) / -2);
+	background: oklch(25% 0.01 290);
+}
+
+.key.is-playing {
+	background: oklch(72% 0.15 290);
+}
+
+/* Seven white keys on narrow screens, so every key stays wide enough to touch. */
+@media (max-width: 52rem) {
+	#keys {
+		--white: calc(100% / 7);
+	}
+
+	.key.is-black {
+		--black: calc(var(--white) * 0.92);
+	}
+
+	.key:nth-child(n + 13) {
+		display: none;
+	}
+}
+
+:focus-visible {
+	outline: 2px solid var(--col-accent);
+	outline-offset: 2px;
+}
+
+.key:focus-visible {
+	z-index: 2;
+}
+
+footer a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: var(--control-height);
+	margin-inline-end: 1rem;
+	color: var(--col-accent);
+}
+
+kbd {
+	padding: 0.1rem 0.4rem;
+	font: inherit;
+	font-size: 0.8125rem;
+	color: var(--col-fg);
+	background: var(--col-surface-raised);
+	border: 1px solid var(--col-line-strong);
+	border-radius: 4px;
+}
+
+@supports (color: color-contrast(white vs black, white)) {
+	body {
+		color: color-contrast(var(--col-page) vs var(--col-fg), white, black to AA);
+	}
+
+	header p,
+	footer p {
+		color: color-contrast(
+			var(--col-page) vs var(--col-muted),
+			var(--col-fg),
+			white,
+			black to AA
+		);
+	}
+
+	footer a {
+		color: color-contrast(
+			var(--col-page) vs var(--col-accent),
+			var(--col-fg),
+			white,
+			black to AA
+		);
+	}
+
+	#status {
+		color: color-contrast(
+			var(--col-surface-raised) vs var(--col-muted),
+			var(--col-fg),
+			white,
+			black to AA
+		);
+	}
+
+	.player-bar button,
+	kbd {
+		color: color-contrast(var(--col-surface-sunken) vs var(--col-fg), white, black to AA);
+	}
+
+	.key {
+		color: color-contrast(oklch(98% 0.003 290) vs oklch(30% 0.01 290), black to AA);
+	}
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="color-scheme" content="light dark" />
+		<meta
+			name="description"
+			content="Play a DX7-style six-operator FM synthesizer in your browser."
+		/>
+		<title>FM Synth — Audiobus</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<header>
+			<h1>FM Synth</h1>
+			<p>
+				Six-operator, DX7-style synthesis. Choose a sound, play it, then reshape it or load
+				your own <code>.syx</code> bank.
+			</p>
+		</header>
+		<main>
+			<section class="player" aria-label="Keyboard">
+				<canvas id="scope" aria-hidden="true"></canvas>
+				<div class="player-bar">
+					<button type="button" id="octave-down">Octave down</button>
+					<output id="octave" aria-live="polite"></output>
+					<button type="button" id="octave-up">Octave up</button>
+					<button type="button" id="midi">Connect MIDI keyboard</button>
+					<span id="status" role="status"></span>
+				</div>
+				<div id="keys" role="group" aria-label="Piano keys"></div>
+			</section>
+			<section id="panel" aria-label="FM controls"></section>
+		</main>
+		<footer>
+			<p>
+				Play with the computer keys <kbd>A</kbd>–<kbd>;</kbd> and the row above. Change
+				octave with <kbd>Z</kbd> and <kbd>X</kbd>.
+			</p>
+			<p>
+				<a href="https://github.com/designerzen/audiobus-output-fm">Source code</a>
+				<a
+					href="https://github.com/designerzen/audiobus-output-fm/blob/main/src/banks/LICENSE.txt"
+					>Sound bank credits</a
+				>
+			</p>
+		</footer>
+		<script type="module" src="./demo.ts"></script>
+	</body>
+</html>
