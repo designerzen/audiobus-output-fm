@@ -1,10 +1,10 @@
+import { installPanelStyles } from "./panel-style.ts"
 import type { DX7Voice } from "./dx7.ts"
 import type { FMPatch } from "./presets.ts"
 
 export type FMDiagramPatch = FMPatch | DX7Voice
 
 const SVG_NS = "http://www.w3.org/2000/svg"
-const STYLE_ID = "fm-algorithm-diagram-style"
 
 const LFO_WAVES = ["Tri", "Saw↓", "Saw↑", "Square", "Sine", "S&H"] as const
 
@@ -51,36 +51,6 @@ const FM_ALGORITHM_INPUTS = [
 	return { matrix, carriers }
 })
 
-const DIAGRAM_CSS = `
-.fm-patch-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.65rem 1rem;padding:.55rem .75rem;border:1px solid var(--col-line,var(--ag-border));border-radius:var(--radius-md,8px);background:var(--col-surface-sunken,var(--ag-surface))}
-.fm-patch-overview{display:flex;align-items:center;gap:.75rem;min-inline-size:0;flex:1 1 16rem}
-.fm-algo-svg{flex:0 0 auto;inline-size:9.5rem;block-size:3.5rem;overflow:visible}
-.fm-algo-edge{stroke:var(--ag-text-muted);stroke-width:1.25;fill:none;opacity:.75}
-.fm-algo-fb{stroke:var(--ag-accent);stroke-width:1.25;stroke-dasharray:2.5 1.5;fill:none;opacity:.9}
-.fm-algo-op rect{fill:var(--ag-surface-muted);stroke:var(--ag-control-border);stroke-width:1.2}
-.fm-algo-op.is-carrier rect{fill:var(--ag-accent-soft);stroke:var(--ag-accent);stroke-width:1.5}
-.fm-algo-op.is-silent{opacity:.35}
-.fm-algo-op text{fill:var(--ag-text);font-size:8.5px;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:var(--ag-font-body)}
-.fm-patch-meta{display:grid;gap:.15rem;min-inline-size:0;font-size:var(--text-xs,.75rem);color:var(--ag-text-muted)}
-.fm-patch-meta strong{color:var(--ag-text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fm-patch-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
-.fm-patch-actions button{min-block-size:var(--control-height,44px);font-family:inherit;padding:.35rem .65rem;font-size:var(--text-xs,.78rem);border:1px solid var(--ag-control-border);border-radius:var(--ag-radius-control,6px);background:var(--ag-surface-muted);color:var(--ag-text);cursor:pointer}
-.fm-patch-actions button:hover{border-color:var(--ag-accent)}
-.fm-patch-actions button:focus-visible{outline:var(--ag-focus-width,2px) solid var(--ag-accent);outline-offset:var(--ag-focus-offset,2px)}
-.device-panel.is-drop-target{outline:2px dashed var(--ag-accent);outline-offset:4px}
-.fm-hint{font-size:var(--text-xs,.75rem);color:var(--ag-text-muted);margin:0}
-`
-
-function installDiagramStyle(): void {
-	if (typeof document === "undefined" || document.getElementById(STYLE_ID)) {
-		return
-	}
-	const style = document.createElement("style")
-	style.id = STYLE_ID
-	style.textContent = DIAGRAM_CSS
-	document.head.append(style)
-}
-
 function svgEl<K extends keyof SVGElementTagNameMap>(
 	tag: K,
 	attrs: Record<string, string | number> = {}
@@ -126,17 +96,17 @@ function layoutOperators(algorithm: number): {
 		rows[depth[op]].push(op)
 	}
 	const width = 152
-	const height = 56
-	const padX = 16
-	const padY = 10
+	const height = 94
+	const padX = 21
+	const padY = 12
 	const positions = Array.from({ length: 6 }, () => ({ x: 0, y: 0 }))
 	for (let d = 0; d <= maxDepth; d++) {
 		const row = rows[d]
 		const y = maxDepth === 0 ? height / 2 : height - padY - (d / maxDepth) * (height - padY * 2)
-		const step = row.length === 1 ? 0 : (width - padX * 2) / (row.length - 1)
+		const step = Math.min(52, (width - padX * 2) / Math.max(1, row.length - 1))
 		row.forEach((op, idx) => {
 			positions[op] = {
-				x: row.length === 1 ? width / 2 : padX + idx * step,
+				x: width / 2 + (idx - (row.length - 1) / 2) * step,
 				y
 			}
 		})
@@ -149,13 +119,13 @@ export function createFMAlgorithmDisplay(): {
 	element: HTMLElement
 	update: (patch: FMDiagramPatch) => void
 } {
-	installDiagramStyle()
+	installPanelStyles()
 	const element = document.createElement("div")
 	element.className = "fm-patch-overview"
 
 	const svg = svgEl("svg", {
 		class: "fm-algo-svg",
-		viewBox: "0 0 152 56",
+		viewBox: "0 0 152 94",
 		role: "img",
 		"aria-label": "FM algorithm routing"
 	})
@@ -163,7 +133,8 @@ export function createFMAlgorithmDisplay(): {
 	meta.className = "fm-patch-meta"
 	const headline = document.createElement("strong")
 	const detail = document.createElement("span")
-	meta.append(headline, detail)
+	const feedback = document.createElement("span")
+	meta.append(headline, feedback, detail)
 	element.append(svg, meta)
 
 	const update = (patch: FMDiagramPatch) => {
@@ -171,8 +142,8 @@ export function createFMAlgorithmDisplay(): {
 		const { matrix, carriers } = FM_ALGORITHM_INPUTS[algoIndex]
 		const carrierSet = new Set(carriers)
 		const { positions } = layoutOperators(algoIndex)
-		const boxW = 16
-		const boxH = 12
+		const boxW = 19
+		const boxH = 16
 
 		svg.replaceChildren()
 		svg.setAttribute(
@@ -226,8 +197,10 @@ export function createFMAlgorithmDisplay(): {
 		}
 
 		const lfoWave = LFO_WAVES[patch.lfoWave] ?? "Sine"
-		headline.textContent = `Algorithm ${algoIndex + 1} · Feedback ${patch.feedback}`
-		detail.textContent = `${carriers.length} ${carriers.length === 1 ? "carrier" : "carriers"} · LFO ${lfoWave}${patch.transpose ? ` · ${patch.transpose > 0 ? "+" : ""}${patch.transpose} st` : ""}`
+		headline.textContent = `Algorithm ${String(algoIndex + 1).padStart(2, "0")}`
+		feedback.textContent = `${carriers.length} ${carriers.length === 1 ? "carrier" : "carriers"} · FB ${patch.feedback}`
+		feedback.title = `Feedback ${patch.feedback}`
+		detail.textContent = `LFO ${lfoWave}${patch.transpose ? ` · ${patch.transpose > 0 ? "+" : ""}${patch.transpose} st` : ""}`
 	}
 
 	return { element, update }

@@ -7,7 +7,7 @@ import { decodeDX7Voice, parseDX7Presets } from "../src/dx7.ts"
 import { FM_BANKS, loadFMBank } from "../src/banks.ts"
 import OutputFM from "../src/output-fm.ts"
 import { musicalCommand } from "audiobus/io/event-clip.ts"
-import { EVENT_CONFIGURATION_CHANGED } from "audiobus/events/event-constants.ts"
+import { EVENT_CONFIGURATION_CHANGED, EVENT_INPUT } from "audiobus/events/event-constants.ts"
 import {
 	NOTE_ON,
 	NOTE_OFF,
@@ -93,6 +93,22 @@ it("renders a finite, bounded, audible note that decays to silence after note of
 	render(RATE)
 	expect(render(RATE * 3).every((sample) => Math.abs(sample) < 1e-6)).toBe(true)
 	expect(node.activeParts.size).toBe(0)
+})
+
+it("renders the waveform preview from the selected patch before any port messages", () => {
+	const { render } = processor({
+		initialEvents: [
+			{
+				type: "on",
+				part: 0,
+				note: 60,
+				velocity: 0.8,
+				time: 0,
+				patch: FM_GENERAL_MIDI_PRESETS[0]
+			}
+		]
+	})
+	expect(peak(render(8192).subarray(-2048))).toBeGreaterThan(0.001)
 })
 
 it("measures the level of a velocity 80 A3 on program 0", () => {
@@ -413,6 +429,27 @@ it("serialises options, dispatches configuration changes and builds a gui", asyn
 	await output.destroyGui()
 	expect(gui.isConnected).toBe(false)
 })
+it("applies live slider input and resets just the requested section without switching patches", async () => {
+	const { output, gain } = fixture()
+	await output.loadDX7File(dx7Voice())
+	output.configure({ brightness: 1.4, width: 0, chorus: 1, glide: 0.25 })
+	const gui = await output.createGui()
+	const volume = gui.querySelector('ag-slider[label="Volume"]') as HTMLElement & { value: number }
+	const diagram = gui.querySelector(".fm-algo-op")
+	const original = output.options
+	volume.value = 0.25
+	volume.dispatchEvent(new Event(EVENT_INPUT))
+	expect(gain.value).toBe(0.25)
+	gui.querySelector<HTMLButtonElement>('[aria-label="Reset mix"]')!.click()
+	expect(output.options).toEqual({ ...original, volume: 0.8, width: 0.5, chorus: 0.2 })
+	expect(gain.value).toBe(0.8)
+	expect(volume.value).toBe(0.8)
+	expect(gui.querySelector(".fm-algo-op")).toBe(diagram)
+	expect(gui.querySelector<HTMLButtonElement>('[aria-label="Next instrument"]')!.disabled).toBe(
+		true
+	)
+})
+
 it("plays commands at their audio time, never earlier than now", async () => {
 	const { output, messages } = fixture()
 	await output.sendCommand(cmd({ type: NOTE_ON, number: 60, velocity: 100, audioTime: 2 }))

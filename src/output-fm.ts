@@ -12,6 +12,7 @@ import {
 import { CHANNEL_PRESSURE, POLYPHONIC_PRESSURE } from "audiobus/midi/midi-command-conversion.ts"
 import {
 	EVENT_CLICK,
+	EVENT_INPUT,
 	EVENT_CONFIGURATION_CHANGED,
 	EVENT_DRAG_LEAVE,
 	EVENT_DRAG_OVER,
@@ -24,6 +25,7 @@ import {
 	devicePanel,
 	gadgetFile,
 	gadgetSelect,
+	loadSliderGadget,
 	numberControl
 } from "audiobus/io/device-controls.ts"
 import { musicalCommand } from "audiobus/io/event-clip.ts"
@@ -68,6 +70,18 @@ const TONE_BOUNDS: Record<(typeof TONE_KEYS)[number], readonly [number, number]>
 	attack: [0.25, 4],
 	release: [0.25, 4]
 }
+const DEFAULTS = {
+	volume: 0.8,
+	width: 0.5,
+	chorus: 0.2,
+	brightness: 1,
+	attack: 1,
+	release: 1,
+	glide: 0,
+	pitchBendRange: 2,
+	polyphony: 16
+}
+type Parameter = keyof typeof DEFAULTS
 const MAX_BANK_BYTES = 1024 * 1024
 /** Voices a bank can offer, one per MIDI program. */
 const MAX_BANK_VOICES = 128
@@ -144,15 +158,15 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 		this.context = options.audioContext
 		this.settings = {
 			preset: Math.round(bounded(options.preset, 0, 0, 127)),
-			volume: bounded(options.volume, 0.8, 0, 2),
-			pitchBendRange: bounded(options.pitchBendRange, 2, 0, 24),
-			polyphony: Math.round(bounded(options.polyphony, 16, 1, 64)),
-			brightness: bounded(options.brightness, 1, 0, 2),
-			width: bounded(options.width, 0.5, 0, 1),
-			chorus: bounded(options.chorus, 0.2, 0, 1),
-			glide: bounded(options.glide, 0, 0, 1),
-			attack: bounded(options.attack, 1, 0.25, 4),
-			release: bounded(options.release, 1, 0.25, 4),
+			volume: bounded(options.volume, DEFAULTS.volume, 0, 2),
+			pitchBendRange: bounded(options.pitchBendRange, DEFAULTS.pitchBendRange, 0, 24),
+			polyphony: Math.round(bounded(options.polyphony, DEFAULTS.polyphony, 1, 64)),
+			brightness: bounded(options.brightness, DEFAULTS.brightness, 0, 2),
+			width: bounded(options.width, DEFAULTS.width, 0, 1),
+			chorus: bounded(options.chorus, DEFAULTS.chorus, 0, 1),
+			glide: bounded(options.glide, DEFAULTS.glide, 0, 1),
+			attack: bounded(options.attack, DEFAULTS.attack, 0.25, 4),
+			release: bounded(options.release, DEFAULTS.release, 0.25, 4),
 			bank: ""
 		}
 		if (options.bank) {
@@ -175,6 +189,9 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 	}
 	get options(): FMOutputSettings {
 		return { ...this.settings }
+	}
+	get currentPatch(): FMBankPatch {
+		return this.bank[Math.min(this.bank.length - 1, this.settings.preset)]
 	}
 	get presets(): { program: number; name: string }[] {
 		return this.bank.map(({ name }, program) => ({ program, name }))
@@ -593,12 +610,16 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 		}
 	}
 	async createGui(): Promise<HTMLElement> {
+		// Writing .value before upgrade shadows the gadget's accessor and disconnects the audio.
+		await loadSliderGadget()
 		if (this.gui) {
 			return this.gui
 		}
 		const gui = devicePanel()
+		gui.classList.add("fm-panel")
 		const status = document.createElement("p")
 		status.setAttribute("role", "status")
+		status.className = "fm-status"
 		const createInstrument = () =>
 			gadgetSelect(
 				"Instrument",
@@ -637,40 +658,12 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 			)
 		let bankSelect = createBank()
 		let shownFile = bankChoice() === FILE
-		gui.append(bankSelect.host)
 		let shownBank = this.bank
 		let instrument = createInstrument()
-		gui.append(instrument.host)
-
-		const inputs = new Map<
-			Exclude<keyof FMOutputSettings, "preset" | "bank">,
-			HTMLInputElement
-		>()
-		const slider = (
-			key: Exclude<keyof FMOutputSettings, "preset" | "bank">,
-			title: string,
-			min: number,
-			max: number,
-			step = 1
-		) => {
-			const input = numberControl(
-				gui,
-				title,
-				this.settings[key],
-				min,
-				max,
-				(value) => this.configure({ [key]: value }),
-				step
-			)
-			input.dataset.midiControl = key
-			input.setAttribute("aria-label", title)
-			inputs.set(key, input)
-		}
-		slider("volume", "Volume", 0, 2, 0.01)
-
-		// Patch bar: live 6-operator algorithm diagram + prev/next/audition controls.
 		const patchBar = document.createElement("div")
 		patchBar.className = "fm-patch-bar"
+		const browser = document.createElement("div")
+		browser.className = "fm-browser"
 		const diagram = createFMAlgorithmDisplay()
 		const actions = document.createElement("div")
 		actions.className = "fm-patch-actions"
@@ -689,23 +682,19 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 				this.loadPreset((this.settings.preset + delta + total) % total)
 			}
 		}
-		actions.append(
-			makeButton("◀ Prev", () => stepPreset(-1)),
-			makeButton("Next ▶", () => stepPreset(1)),
-			makeButton("Audition", () => this.audition())
-		)
-		patchBar.append(diagram.element, actions)
-		gui.append(patchBar)
-
-		slider("brightness", "Brightness", 0, 2, 0.01)
-		slider("width", "Stereo width", 0, 1, 0.01)
-		slider("chorus", "Chorus", 0, 1, 0.01)
-		slider("glide", "Glide (s)", 0, 1, 0.01)
-		slider("attack", "Attack time (×)", 0.25, 4, 0.05)
-		slider("release", "Release time (×)", 0.25, 4, 0.05)
-		slider("pitchBendRange", "Pitch bend (semitones)", 0, 24)
-		slider("polyphony", "Voices per channel", 1, 64)
-
+		const previous = makeButton("Prev", () => stepPreset(-1))
+		const nextButton = makeButton("Next", () => stepPreset(1))
+		const audition = makeButton("Audition", async () => {
+			try {
+				await this.audition()
+			} catch (error) {
+				status.textContent = error instanceof Error ? error.message : String(error)
+			}
+		})
+		previous.setAttribute("aria-label", "Previous instrument")
+		nextButton.setAttribute("aria-label", "Next instrument")
+		audition.className = "fm-audition"
+		actions.append(previous, nextButton, audition)
 		const importFile = (chosen: File) => {
 			void this.loadDX7File(chosen).then(
 				(names) => {
@@ -716,14 +705,80 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 				}
 			)
 		}
-		const file = gadgetFile("Load DX7 sounds (.syx)", ".syx", ([chosen]) => importFile(chosen))
-		gui.append(file.host)
-		gui.append(status)
+		const file = gadgetFile("Load .syx", ".syx", ([chosen]) => importFile(chosen))
+		file.host.title = "Load a DX7 bank or drop a .syx file on this panel"
+		const tools = document.createElement("div")
+		tools.className = "fm-tools"
+		tools.append(actions, file.host)
+		browser.append(bankSelect.host, instrument.host, tools)
+		patchBar.append(browser, diagram.element)
+		gui.append(patchBar, status)
 
-		const hint = document.createElement("p")
+		const inputs = new Map<Parameter, HTMLInputElement>()
+		const groups = document.createElement("div")
+		groups.className = "fm-groups"
+		const group = (title: string, keys: Parameter[]) => {
+			const section = document.createElement("div")
+			section.className = "fm-group"
+			section.setAttribute("role", "group")
+			section.setAttribute("aria-label", title)
+			const header = document.createElement("div")
+			header.className = "fm-group-title"
+			const reset = makeButton("Reset", () => {
+				this.configure(Object.fromEntries(keys.map((key) => [key, DEFAULTS[key]])))
+			})
+			reset.setAttribute("aria-label", `Reset ${title.toLowerCase()}`)
+			header.append(title, reset)
+			section.append(header)
+			groups.append(section)
+			return section
+		}
+		const slider = (
+			section: HTMLElement,
+			key: Parameter,
+			title: string,
+			min: number,
+			max: number,
+			step = 1,
+			units = ""
+		) => {
+			const update = (value: number) => {
+				if (Number.isFinite(value) && this.settings[key] !== value) {
+					this.configure({ [key]: value })
+				}
+			}
+			const input = numberControl(section, title, this.settings[key], min, max, update, step)
+			input.dataset.midiControl = key
+			input.setAttribute("aria-label", title)
+			inputs.set(key, input)
+			const control = input.parentElement!.querySelector("ag-slider")!
+			control.setAttribute("compact", "")
+			control.setAttribute("units", units)
+			// Hear changes during a drag, including before the gadget commits on release.
+			control.addEventListener(EVENT_INPUT, () => update(Number(control.value)))
+		}
+		const mix = group("Mix", ["volume", "width", "chorus"])
+		slider(mix, "volume", "Volume", 0, 2, 0.01, "×")
+		slider(mix, "width", "Stereo width", 0, 1, 0.01)
+		slider(mix, "chorus", "Chorus", 0, 1, 0.01)
+		const voice = group("Voice", ["brightness", "attack", "release"])
+		slider(voice, "brightness", "Brightness", 0, 2, 0.01, "×")
+		slider(voice, "attack", "Attack", 0.25, 4, 0.05, "×")
+		slider(voice, "release", "Release", 0.25, 4, 0.05, "×")
+		const performance = group("Performance", ["glide", "pitchBendRange", "polyphony"])
+		slider(performance, "glide", "Glide", 0, 1, 0.01, "s")
+		slider(performance, "pitchBendRange", "Pitch bend", 0, 24, 1, "st")
+		slider(performance, "polyphony", "Voices per channel", 1, 64)
+		gui.append(groups)
+
+		const hint = document.createElement("details")
 		hint.className = "fm-hint"
-		hint.textContent =
-			"CC1 vibrato, CC74 brightness, CC93 chorus, CC5/65 glide, CC10 pan, aftertouch expression. Drop any DX7 .syx bank here."
+		const summary = document.createElement("summary")
+		summary.textContent = "MIDI controls & DX7 import"
+		const help = document.createElement("p")
+		help.textContent =
+			"CC1 vibrato · CC74 brightness · CC93 chorus · CC5/65 glide · CC10 pan · Aftertouch expression. Drop a DX7 .syx file anywhere on this panel."
+		hint.append(summary, help)
 		gui.append(hint)
 
 		gui.addEventListener(EVENT_DRAG_OVER, (event) => {
@@ -744,6 +799,7 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 			}
 		})
 
+		let displayedPatch: FMBankPatch | undefined
 		this.refreshGui = () => {
 			const choice = bankChoice()
 			if (shownFile !== (choice === FILE)) {
@@ -762,9 +818,19 @@ export default class OutputFM extends EventTarget implements IAudioOutput {
 			} else {
 				instrument.set(String(this.settings.preset))
 			}
-			const activePatch = this.bank[Math.min(this.bank.length - 1, this.settings.preset)]
-			if (activePatch) {
-				diagram.update(activePatch)
+			previous.disabled = !!this.bankLoading || this.bank.length < 2
+			nextButton.disabled = previous.disabled
+			instrument.host.inert = !!this.bankLoading
+			if (this.bankLoading) {
+				status.textContent = "Loading bank…"
+			} else if (this.bank === FM_GENERAL_MIDI_PRESETS && this.settings.bank) {
+				status.textContent = "Bank unavailable. Playing General MIDI."
+			} else if (!shownFile) {
+				status.textContent = ""
+			}
+			if (displayedPatch !== this.currentPatch) {
+				displayedPatch = this.currentPatch
+				diagram.update(displayedPatch)
 			}
 			for (const [key, input] of inputs) {
 				input.value = String(this.settings[key])

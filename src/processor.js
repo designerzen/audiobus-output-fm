@@ -655,7 +655,7 @@ export default function registerFMProcessor(config) {
 			this.events = []
 			this.eventIndex = 0
 			this.running = true
-			this.port.onmessage = ({ data }) => {
+			const receive = (data) => {
 				if (data.type === "destroy") {
 					this.running = false
 					this.parts.clear()
@@ -770,6 +770,11 @@ export default function registerFMProcessor(config) {
 				} else {
 					this.events.splice(index, 0, data)
 				}
+			}
+			this.port.onmessage = ({ data }) => receive(data)
+			// Offline rendering can finish before the first MessagePort task runs.
+			for (const event of options?.processorOptions?.initialEvents ?? []) {
+				receive(event)
 			}
 		}
 		/** Fades out voices until at most `limit` remain, released notes first, then the oldest. */

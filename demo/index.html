@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<meta name="color-scheme" content="light dark" />
+		<meta name="color-scheme" content="dark light" />
 		<meta
 			name="description"
 			content="Play a DX7-style six-operator FM synthesizer in your browser."
@@ -14,38 +14,91 @@
 	</head>
 	<body>
 		<header>
+			<svg
+				class="mark"
+				viewBox="0 0 40 40"
+				aria-hidden="true"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="3.6"
+				stroke-linecap="round"
+			>
+				<path d="M4 18v5m6-12v18m6-25v32m6-22v12m6-17v22m6-15v8" />
+			</svg>
 			<h1>FM Synth</h1>
-			<p>
-				Six-operator, DX7-style synthesis. Choose a sound, play it, then reshape it or load
-				your own <code>.syx</code> bank.
-			</p>
+			<span class="model">Six-operator synthesizer</span>
+			<div class="grille"></div>
+			<button type="button" id="midi">
+				<svg
+					width="18"
+					height="18"
+					viewBox="0 0 20 20"
+					aria-hidden="true"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+				>
+					<circle cx="10" cy="10" r="8.5" />
+					<path
+						d="M8 18v-3h4v3M5 10h1m8 0h1M9.5 5h1M6 6.5l1 1m6 0 1-1"
+						stroke-linecap="round"
+					/></svg
+				>Connect MIDI
+			</button>
 		</header>
+		<p id="status" role="status"></p>
 		<main>
-			<section class="player" aria-label="Keyboard">
+			<section id="panel" aria-label="FM controls"></section>
+			<div class="monitor">
+				<div class="scope-title">Waveform <span id="signal"></span></div>
 				<canvas id="scope" aria-hidden="true"></canvas>
+			</div>
+			<section class="player" aria-label="Keyboard">
 				<div class="player-bar">
-					<button type="button" id="octave-down">Octave down</button>
-					<output id="octave" aria-live="polite"></output>
-					<button type="button" id="octave-up">Octave up</button>
-					<button type="button" id="midi">Connect MIDI keyboard</button>
-					<span id="status" role="status"></span>
+					<div class="octaves">
+						<button
+							type="button"
+							id="octave-down"
+							aria-label="Octave down"
+							aria-keyshortcuts="Z"
+							title="Octave down (Z)"
+						>
+							−
+						</button>
+						<output id="octave" aria-live="polite"></output>
+						<button
+							type="button"
+							id="octave-up"
+							aria-label="Octave up"
+							aria-keyshortcuts="X"
+							title="Octave up (X)"
+						>
+							+
+						</button>
+					</div>
+					<span class="shortcuts"
+						>Play <kbd>A</kbd> – <kbd>;</kbd> &nbsp; Octave <kbd>Z</kbd>
+						<kbd>X</kbd></span
+					>
+					<button
+						id="panic"
+						type="button"
+						title="Stop all notes (Escape)"
+						aria-keyshortcuts="Escape"
+					>
+						Stop all
+					</button>
 				</div>
 				<div id="keys" role="group" aria-label="Piano keys"></div>
 			</section>
-			<section id="panel" aria-label="FM controls"></section>
 		</main>
 		<footer>
-			<p>
-				Play with the computer keys <kbd>A</kbd>–<kbd>;</kbd> and the row above. Change
-				octave with <kbd>Z</kbd> and <kbd>X</kbd>.
-			</p>
-			<p>
-				<a href="https://github.com/designerzen/audiobus-output-fm">Source code</a>
-				<a
-					href="https://github.com/designerzen/audiobus-output-fm/blob/main/src/banks/LICENSE.txt"
-					>Sound bank credits</a
-				>
-			</p>
+			<span>Audiobus</span>
+			<a href="https://github.com/designerzen/audiobus-output-fm">Source code ↗</a>
+			<a
+				href="https://github.com/designerzen/audiobus-output-fm/blob/main/src/banks/LICENSE.txt"
+				>Bank credits ↗</a
+			>
 		</footer>
 		<script type="module" src="./demo.ts"></script>
 	</body>

@@ -4,6 +4,7 @@ import {
 	EVENT_KEY_DOWN,
 	EVENT_KEY_UP,
 	EVENT_POINTER_CANCEL,
+	EVENT_LOST_POINTER_CAPTURE,
 	EVENT_POINTER_DOWN,
 	EVENT_POINTER_MOVE,
 	EVENT_POINTER_UP
@@ -45,8 +46,11 @@ const analyser = audioContext.createAnalyser()
 analyser.fftSize = 2048
 analyser.connect(audioContext.destination)
 const fm = new OutputFM({ audioContext, mixer: analyser, bank: "electric-pianos" })
-element<HTMLElement>("panel").append(await fm.createGui())
-drawScope(element<HTMLCanvasElement>("scope"), analyser)
+const panel = await fm.createGui()
+element<HTMLElement>("panel").append(panel)
+panel.querySelector(".fm-patch-bar")!.append(document.querySelector(".monitor")!)
+panel.querySelector(".fm-hint")!.before(document.querySelector(".player")!)
+drawScope(element<HTMLCanvasElement>("scope"), analyser, fm, element("signal"))
 
 let lowest = 48
 /** What is holding each note: a pointer, a computer key or a MIDI key. */
@@ -138,7 +142,7 @@ keys.addEventListener(EVENT_POINTER_MOVE, (event) => {
 		}
 	}
 })
-for (const type of [EVENT_POINTER_UP, EVENT_POINTER_CANCEL] as const) {
+for (const type of [EVENT_POINTER_UP, EVENT_POINTER_CANCEL, EVENT_LOST_POINTER_CAPTURE] as const) {
 	keys.addEventListener(type, (event) => release(`pointer:${event.pointerId}`))
 }
 
@@ -150,15 +154,31 @@ function setLowest(note: number): void {
 	buttons.forEach((button, index) => {
 		const name = noteName(lowest + index)
 		button.setAttribute("aria-label", name)
-		button.textContent = index % 12 === 0 ? name : ""
+		button.title = name
+		const shortcut = KEY_CODES[index]?.replace("Key", "").replace("Semicolon", ";")
+		if (shortcut) {
+			button.setAttribute("aria-keyshortcuts", shortcut)
+		}
+		button.textContent = shortcut ?? ""
+		if (index % 12 === 0) {
+			const label = document.createElement("span")
+			label.textContent = name
+			button.prepend(label)
+		}
 	})
-	element<HTMLOutputElement>("octave").textContent = `From ${noteName(lowest)}`
+	element<HTMLOutputElement>("octave").textContent = `Octave ${Math.floor(lowest / 12) - 1}`
 	octaveDown.disabled = lowest === 12
 	octaveUp.disabled = lowest === 96
 }
 setLowest(lowest)
 octaveDown.addEventListener(EVENT_CLICK, () => setLowest(lowest - 12))
 octaveUp.addEventListener(EVENT_CLICK, () => setLowest(lowest + 12))
+
+function stopAll(): void {
+	releaseAll()
+	fm.allNotesOff()
+}
+element<HTMLButtonElement>("panic").addEventListener(EVENT_CLICK, stopAll)
 
 /** Letters belong to an open menu or a text field before they belong to the keyboard. */
 const isTyping = (event: KeyboardEvent) =>
@@ -179,7 +199,9 @@ window.addEventListener(
 			return
 		}
 		const index = KEY_CODES.indexOf(event.code)
-		if (index >= 0) {
+		if (event.code === "Escape") {
+			stopAll()
+		} else if (index >= 0) {
 			void play(`key:${event.code}`, lowest + index)
 		} else if (event.code === "KeyZ") {
 			setLowest(lowest - 12)
